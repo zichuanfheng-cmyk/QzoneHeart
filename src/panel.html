@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>空间点赞助手</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink:#1b2442;
+  --muted:#646f87;
+  --primary:#554be8;
+  --rule:#e9ebf2;
+  --edge:21px;
+  --space:22px;
+  --card:18px;
+  --brand:37px;
+  --big:32px;
+  --button:46px;
+  --line:20px;
+  --item:43px;
+  --foot:55px;
+  font:14px/1.45 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  color:var(--ink);
+  background:#fffefd;
+  -webkit-font-smoothing:antialiased;
+}
+* { box-sizing:border-box }
+body,h1,h2,p,ol { margin:0 }
+body {
+  min-height:100vh;
+  padding:0 var(--edge);
+  border-right:1px solid var(--rule);
+  display:flex;
+  flex-direction:column;
+  cursor:default;
+  user-select:none;
+  overflow-wrap:anywhere;
+}
+body::-webkit-scrollbar { width:5px }
+body::-webkit-scrollbar-thumb { border-radius:4px; background:#d8ddeb }
+button,input { padding:0; margin:0; cursor:pointer; font:inherit; color:inherit }
+button { background:none; border:0; transition:color .16s,background .16s,box-shadow .16s }
+button:disabled,input:disabled { cursor:default }
+button:focus-visible,input:focus-visible,input:focus-visible + span { outline:2px solid var(--primary); outline-offset:2px }
+svg { flex:none; display:block }
+header { display:flex; gap:11px; align-items:center; margin:calc(var(--space) + 2px) 0 var(--space) }
+header svg { height:var(--brand); width:var(--brand); filter:drop-shadow(0 3px 5px #514dee25) }
+h1 { font-size:19px; letter-spacing:.5px; font-weight:700 }
+.summary {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding:var(--card);
+  border-radius:17px;
+  background:linear-gradient(120deg,#f0f2ff,#f5f4ff 76%);
+  box-shadow:inset 0 0 0 1px #625bea0d;
+}
+.summary::before,.summary::after {
+  content:""; position:absolute; border-radius:50%; z-index:-1;
+  width:128px; height:128px; top:-87px; right:-52px; border:17px solid #e5e5ff94;
+}
+.summary::after { top:-64px; right:-73px; border-width:1px; border-color:#dadbff }
+#title { font-size:16px; line-height:23px; display:flex; align-items:center; gap:10px }
+#title::before {
+  content:""; width:8px; height:8px; margin-left:3px; border-radius:50%;
+  flex:none; background:var(--dot,#7465ef);
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--dot,#7465ef) 14%, transparent);
+}
+body[data-state=idle],body[data-state=running],body[data-state=done] { --dot:#109c78 }
+body[data-state=blocked],body[data-state=error] { --dot:#e57b29 }
+#hint { margin-top:5px; color:#57627c; font-size:13px; line-height:var(--line); min-height:calc(var(--line)*2); text-wrap:balance }
+.numbers { display:grid; grid-template-columns:1fr 1fr; margin-top:calc(var(--card) - 4px) }
+.numbers > div + div { padding-left:21px; position:relative }
+.numbers > div + div::before {
+  content:""; width:1px; background:#dbddf6; position:absolute; left:0; top:8%; bottom:8%;
+}
+.numbers span { display:block; line-height:17px; color:#626b87; font-size:12px }
+.numbers strong { display:block; font:650 var(--big)/1.13 "Segoe UI",sans-serif; font-variant-numeric:tabular-nums; margin-top:2px }
+#liked { color:var(--primary) }
+#main {
+  width:100%; min-height:var(--button); flex:none; border-radius:12px;
+  margin-top:calc(var(--card) - 4px);
+  display:flex; justify-content:center; align-items:center; gap:8px;
+  font-weight:700; font-size:15px; letter-spacing:.5px;
+  background:var(--primary); color:white; box-shadow:0 5px 11px #554be830;
+}
+#main:enabled:hover { background:#483fdb }
+#main:enabled:active { background:#3d35c5; box-shadow:none }
+#main:disabled { background:#eef0f5; color:#6a748a; box-shadow:none }
+#main.stop { color:#c13855; background:#fff0f1; box-shadow:inset 0 0 0 1px #ffd3da }
+#main.stop:hover { background:#ffe4e8 }
+#main.stop:active { background:#ffd8df }
+#main svg { display:none }
+#main:enabled:not(.stop) .heart,#main.stop .square { display:block }
+.row { display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:600; font-size:13px }
+.limit { margin-top:var(--space) }
+.choices { display:flex; background:#f0f2f7; padding:3px; border-radius:10px; font-weight:600 }
+.choices label { position:relative; cursor:pointer }
+.choices input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0 }
+.choices span {
+  display:grid; place-items:center; border-radius:7px;
+  width:40px; height:28px; color:var(--muted); font-family:"Segoe UI",sans-serif;
+}
+.choices input:enabled:hover + span { color:var(--primary) }
+.choices input:checked + span { color:var(--primary); background:white; box-shadow:0 1px 4px #22285220 }
+.watch { margin-top:calc(var(--space) - 4px); cursor:pointer }
+.watch small { display:block; margin-top:3px; font-size:12px; font-weight:400; color:var(--muted) }
+.watch input {
+  appearance:none; flex:none; width:38px; height:23px; border-radius:25px;
+  padding:3px; background:#c5cbda; transition:background .18s;
+}
+.watch input::before {
+  display:block; content:""; width:17px; height:17px; border-radius:50%;
+  background:white; box-shadow:0 1px 3px #34416632; transition:transform .18s;
+}
+.watch input:checked { background:var(--primary) }
+.watch input:checked::before { transform:translateX(15px) }
+.watch:has(:disabled),.choices label:has(:disabled) { cursor:default }
+.choices:has(:disabled),.watch input:disabled { opacity:.7 }
+.preview { margin-top:var(--space); padding-top:calc(var(--space) - 6px); border-top:1px solid var(--rule); flex:1; display:flex; flex-direction:column }
+.preview .row { flex-wrap:wrap; gap:3px }
+h2 { font-size:14px; font-weight:700 }
+#progress { font-weight:400; font-size:12px; color:var(--primary) }
+ol { padding:0; list-style:none; margin-top:calc(var(--card) - 6px) }
+li { display:flex; align-items:center; gap:10px; min-height:var(--item) }
+li + li { margin-top:calc(var(--card) - 10px) }
+.avatar {
+  display:grid; place-items:center; flex:none; width:34px; height:34px;
+  color:#6253c3; background:#eae8ff; font-weight:600; font-size:13px; border-radius:50%;
+}
+li:nth-child(2) .avatar { color:#257075; background:#daf5ef }
+li:nth-child(3) .avatar { color:#af5c54; background:#ffebe5 }
+.info { flex:1; min-width:0; line-height:18px }
+.info b,.info span { display:block; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.info b { font-weight:600; font-size:13px }
+.info span { font-size:12px; color:var(--muted); margin-top:2px }
+#empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:14px 0; color:var(--muted); font-size:12px; text-align:center }
+[hidden] { display:none!important }
+footer {
+  display:flex; justify-content:space-between; align-items:center; gap:3px;
+  border-top:1px solid var(--rule); min-height:var(--foot); margin-top:8px;
+}
+footer button { display:flex; gap:5px; padding:6px 0; align-items:center; color:var(--muted); font-size:12px }
+footer button:hover:enabled { color:var(--primary) }
+footer button:disabled { opacity:.5 }
+@media (min-height:800px) {
+  :root { --space:28px; --card:21px; --item:48px; --foot:62px; --button:48px }
+}
+@media (max-height:715px) {
+  :root { --space:17px; --card:14px; --big:28px; --item:40px; --foot:48px; --button:43px; --brand:34px }
+}
+@media (max-height:630px) {
+  :root { --space:13px; --card:12px; --big:25px; --item:36px; --foot:40px; --button:40px; --brand:31px; --line:18px }
+  header { margin-top:12px }
+  .summary { padding:10px 15px }
+  #hint { margin-top:3px }
+  .choices span { height:24px }
+  .watch small,.info span { margin-top:0 }
+  .avatar { width:30px; height:30px }
+  footer { margin-top:5px }
+}
+@media (max-width:295px) {
+  :root { --edge:14px }
+  .choices span { width:34px }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none!important } }
+</style>
+</head>
+<body data-state="loading">
+<header>
+  <svg aria-hidden="true" viewBox="0 0 40 40">
+    <defs><linearGradient id="brand" x2=".8" y2="1"><stop stop-color="#8976ff"/><stop offset="1" stop-color="#493de3"/></linearGradient></defs>
+    <rect width="40" height="40" rx="12" fill="url(#brand)"/>
+    <path fill="white" d="M19.1 32C15.7 29.4 7 23.8 7 17.7c0-6.9 8.4-9.5 12.1-3.9 3.6-5.6 12-3 12 3.9 0 6.1-8.5 11.7-12 14.3Z"/>
+    <path d="M30 4c.55 4.4 1.6 5.45 6 6-4.4.55-5.45 1.6-6 6-.55-4.4-1.6-5.45-6-6 4.4-.55 5.45-1.6 6-6Z" fill="#ffe595" stroke="#6857ef" stroke-width="1.5"/>
+  </svg>
+  <h1>空间点赞助手</h1>
+</header>
+<section class="summary">
+  <div role="status">
+    <h2 id="title">正在打开 QQ 空间</h2>
+    <p id="hint">请在右侧用手机 QQ 扫码登录。</p>
+  </div>
+  <div class="numbers">
+    <div><span>待赞动态</span><strong id="count">0</strong></div>
+    <div><span>本轮已赞</span><strong id="liked">0</strong></div>
+  </div>
+</section>
+<button id="main" disabled>
+  <svg class="heart" width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21S2 15 2 8.8A5.6 5.6 0 0 1 12 5a5.6 5.6 0 0 1 10 3.8C22 15 12 21 12 21Z"/></svg>
+  <svg class="square" aria-hidden="true" width="14" height="14"><rect width="14" height="14" rx="3" fill="currentColor"/></svg>
+  <span id="label">等待登录</span>
+</button>
+<div class="row limit">
+  <span id="limit-title">本次上限</span>
+  <div class="choices" role="radiogroup" aria-labelledby="limit-title">
+    <label><input type="radio" name="limit" value="5"><span>5</span></label>
+    <label><input type="radio" name="limit" value="10" checked><span>10</span></label>
+    <label><input type="radio" name="limit" value="20"><span>20</span></label>
+    <label><input type="radio" name="limit" value="30"><span>30</span></label>
+  </div>
+</div>
+<label class="row watch">
+  <span>持续检查新动态<small>每 5 分钟检查一次，达到上限后停止</small></span>
+  <input type="checkbox" role="switch" id="watch">
+</label>
+<section class="preview">
+  <div class="row"><h2>待赞预览</h2><span id="progress"></span></div>
+  <ol id="list" hidden></ol>
+  <div id="empty">
+    <svg aria-hidden="true" width="62" height="48" viewBox="0 0 62 48">
+      <path d="M6 14a5 5 0 0 1 4-6l27-5a5 5 0 0 1 6 4l4 21a5 5 0 0 1-4 6l-27 5a5 5 0 0 1-6-4Z" fill="#e9eaff"/>
+      <g transform="rotate(7 36 26)">
+        <rect x="16" y="10" width="39" height="31" rx="6" fill="#fafaff" stroke="#c9c9f4" stroke-width="1.5"/>
+        <path d="M36 33s-8-5-8-10a4.5 4.5 0 0 1 8-2.7 4.5 4.5 0 0 1 8 2.7c0 5-8 10-8 10Z" fill="#b5afff"/>
+      </g>
+      <path d="M54 1q.5 5.5 6 6-5.5.5-6 6-.5-5.5-6-6 5.5-.5 6-6Z" fill="#ffd788"/>
+    </svg>
+    <span id="empty-text">登录后可预览好友动态</span>
+  </div>
+</section>
+<footer>
+  <button id="refresh">
+    <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8a7.2 7.2 0 1 0-.5 5M17 3v5h-5"/></svg>
+    刷新页面
+  </button>
+  <button id="clear">
+    <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3H5Q3 3 3 5v10q0 2 2 2h5m-2-7h10m-4-4 4 4-4 4"/></svg>
+    清除登录
+  </button>
+  <button id="about">
+    <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10" cy="10" r="7.6"/><path d="M10 9v4.5M10 6.2v.1"/></svg>
+    关于
+  </button>
+</footer>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const bridge = window.chrome?.webview;
+const choices = [...document.querySelectorAll('input[name=limit]')];
+const watch = byId('watch');
+const main = byId('main');
+const titles = {loading:'正在打开 QQ 空间', login:'等待扫码登录', idle:'好友动态', running:'正在点赞', done:'本轮已完成', blocked:'已暂停', error:'暂时无法继续'};
+let running = false;
+let lastPreview;
+
+function send(action) {
+  const limit = Number(choices.find(r => r.checked)?.value || 10);
+  bridge?.postMessage({action, limit, watch:watch.checked});
+}
+main.addEventListener('click', () => send(running ? 'stop' : 'start'));
+for (const action of ['refresh','clear','about']) {
+  byId(action).addEventListener('click', () => send(action));
+}
+for (const input of [...choices,watch]) input.addEventListener('change', () => send('options'));
+
+function preview(items) {
+  const key = JSON.stringify(items);
+  if (key === lastPreview) return;
+  lastPreview = key;
+  const list = byId('list');
+  list.replaceChildren();
+  list.hidden = !items.length;
+  byId('empty').hidden = !!items.length;
+  for (const item of items) {
+    const name = String(item?.name || '好友').trim() || '好友';
+    const text = String(item?.text || '图片或视频动态');
+    const li = document.createElement('li');
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    avatar.setAttribute('aria-hidden','true');
+    avatar.textContent = Array.from(name)[0];
+    const info = document.createElement('div');
+    info.className = 'info';
+    const author = document.createElement('b');
+    author.textContent = name;
+    const post = document.createElement('span');
+    post.textContent = text;
+    info.title = name + '\n' + text;
+    info.append(author, post);
+    li.append(avatar, info);
+    list.append(li);
+  }
+}
+function render(data) {
+  if (!data || typeof data !== 'object') return;
+  const state = data.state || 'loading';
+  running = !!data.running;
+  document.body.dataset.state = state;
+  const login = state === 'login' || state === 'loading';
+  byId('title').textContent = data.title || titles[state] || '好友动态';
+  byId('hint').textContent = data.hint || (login ? '请在右侧用手机 QQ 扫码登录。' : '确认待赞动态后，点击下方按钮开始。');
+  byId('count').textContent = data.count ?? 0;
+  byId('liked').textContent = data.liked ?? 0;
+  byId('progress').textContent = data.progress || '';
+  main.disabled = !running && !data.ready;
+  main.classList.toggle('stop', running);
+  byId('label').textContent = running ? '停止点赞' : login && !data.ready ? '等待登录' : '开始点赞';
+  byId('refresh').disabled = byId('clear').disabled = watch.disabled = running;
+  if (typeof data.watch === 'boolean') watch.checked = data.watch;
+  for (const r of choices) {
+    r.disabled = running;
+    if (+r.value === +data.limit) r.checked = true;
+  }
+  byId('empty-text').textContent = login ? '登录后可预览好友动态' :
+    running && watch.checked ? '等待新动态' : '暂无待赞动态';
+  preview(Array.isArray(data.preview) ? data.preview.slice(0,3) : []);
+}
+bridge?.addEventListener('message', e => render(e.data));
+</script>
+</body>
+</html>

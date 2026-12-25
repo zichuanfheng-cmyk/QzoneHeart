@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Offline feed regression</title>
+<div id="notice"></div>
+<ul id="feed_friend_list"></ul>
+<pre id="result">Waiting</pre>
+<script>
+// test-feed.ps1 inlines feed.js below, mocking location in an isolated local file.
+const route = {origin:'https://user.qzone.qq.com',pathname:'/10000001/infocenter',hash:''};
+const probe = (location => (
+  /*FEED_JS*/
+))(route);
+const list = document.getElementById('feed_friend_list'), statusNode = document.getElementById('notice');
+const output = document.getElementById('result');
+const selfId = '10000001', buddy = '10000002', id = buddy + ':A';
+let checks = 0, clicks = 0;
+function check(condition, name) {
+  if (!condition) throw Error(name);
+  checks++;
+}
+function card(key, who = buddy, attrs = 'data-clicklog="like"', classes = '') {
+  return '<li class="f-single ' + classes + '" data-key="' + key + '">' +
+    '<span class="f-nick"><a class="f-name" link="nameCard_' + who + '"> Test   User </a></span>' +
+    '<span class="f-info">Test   preview</span>' +
+    '<a class="item qz_like_btn_v3" ' + attrs + '>赞</a></li>';
+}
+const inspect = () => probe({action:'scan'});
+const click = (key = id, account = selfId) => probe({action:'like',account,id:key}).state;
+list.addEventListener('click', e => {
+  e.preventDefault();
+  clicks++;
+  e.target.dataset.clicklog = 'cancellike';
+});
+try {
+  window.g_iLoginUin = window.g_iUin = selfId;
+  list.innerHTML = card('A') + card('self',selfId) + card('ad',buddy,undefined,'f-ad') +
+    card('B',buddy,'data-islike="0"') + card('C',buddy,'data-islike="1" data-clicklog="like"') +
+    card('D',buddy,'data-clicklog="cancellike"') + card('E',buddy,'data-clicklog="like" title="取消赞"') +
+    card('hidden',buddy,'data-clicklog="like" hidden') + card('disabled',buddy,'data-islike="0" aria-disabled="true"') +
+    '<li class="f-single" data-uin="' + buddy + '" data-key="comment"><div class="comments-item"><a class="qz_like_btn_v3" data-clicklog="like">赞</a></div></li>';
+  const first = inspect();
+  check(first.state === 'list' && first.account === selfId,'initial scan');
+  check(first.items.length === 5 && first.items.filter(p=>!p.liked).length === 2,'filtered list');
+  check(first.items[0].name === 'Test User' && first.items[0].text === 'Test preview','preview');
+  check(click(selfId+':self') === 'changed','self');
+  for (const key of ['ad','comment','hidden','disabled','C','D','E'])
+    check(click(buddy+':'+key) === 'changed','skip ' + key);
+  check(!clicks,'no side effects in preview');
+  list.innerHTML = card('A') + card('A');
+  check(inspect().items.length === 1,'dedup');
+  check(click() === 'clicked' && clicks === 1 && inspect().items[0].liked,'explicit action updates state');
+  check(click() === 'changed' && clicks === 1,'no second click');
+  list.innerHTML = card('A') + card('A',buddy,'data-islike="1"');
+  check(inspect().items[0].liked && click() === 'changed','already-liked duplicate wins in reverse order');
+  list.innerHTML = card('A');
+  list.querySelector('a.qz_like_btn_v3').classList.add('item-on');
+  check(inspect().items[0].liked && click() === 'changed','item-on beats stale like');
+  list.innerHTML = card('A',buddy,'');
+  check(inspect().state === 'unsupported' && click() === 'unsupported','unknown state');
+  list.innerHTML = card('A',buddy,'data-unikey="unique-a" title="点赞"');
+  check(inspect().items[0].id === buddy+':unique-a' && !inspect().items[0].liked,'explicit label on unique post');
+  list.querySelector('.qz_like_btn_v3').classList.add('item-on');
+  check(inspect().items[0].liked && click(buddy+':unique-a')==='changed','unique post previously liked');
+  list.innerHTML = '<li id="feed_10000002_311_0_10_0_1" class="f-single" data-key="post"><a class="qz_like_btn_v3" data-islike="0">赞</a></li>';
+  check(inspect().items[0].id===buddy+':post','author from card id');
+  list.innerHTML = '<li class="f-single"><input type="hidden" name="feed_data" data-uin="10000002" data-tid="tid"><a class="qz_like_btn_v3" data-clicklog="like">赞</a></li>';
+  check(inspect().items[0].id===buddy+':tid','author and id from feed metadata');
+  list.innerHTML = card('A');
+  statusNode.innerHTML = '<div id="verify_dialog">Test</div>';
+  check(click() === 'verify','captcha');
+  statusNode.innerHTML = '<div role="alert">操作频繁</div>';
+  check(click() === 'verify','rate warning');
+  statusNode.innerHTML = '<div id="login_div">Test</div>';
+  check(click() === 'login','login screen');
+  statusNode.innerHTML = '';
+  check(click(id,buddy) === 'away','request account mismatch');
+  window.g_iLoginUin = buddy;
+  check(click() === 'away','switched login');
+  window.g_iLoginUin = selfId;
+  window.g_iUin = buddy;
+  check(click() === 'away','other space');
+  window.g_iUin = selfId;
+  route.pathname = '/10000001/photo';
+  check(click() === 'away','other section');
+  route.pathname = '/10000001/infocenter';
+  route.hash = '#profile';
+  check(click() === 'away','profile');
+  route.hash = '';
+  route.origin = 'https://example.invalid';
+  check(click() === 'login','origin guard');
+  check(clicks === 1,'no unexpected clicks');
+  output.textContent = 'PASS ' + checks + ' checks';
+} catch (e) { output.textContent = 'FAIL ' + e.message; }
+</script>
