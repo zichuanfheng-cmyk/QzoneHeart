@@ -1,0 +1,12 @@
+/build/
+/sdk/
+/webview2.zip
+/outputs/
+*.exe
+*.dll
+*.pdb
+*.log
+.vs/
+.vscode/
+.env
+.env.*
